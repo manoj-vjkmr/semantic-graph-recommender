@@ -1,0 +1,75 @@
+CREATE CONSTRAINT ON (p:Person) ASSERT p.p_id IS UNIQUE;
+CREATE CONSTRAINT ON (m:Movie) ASSERT m.movieId IS UNIQUE;
+CREATE CONSTRAINT ON (c:Category) ASSERT c.name IS UNIQUE;
+CREATE CONSTRAINT ON (l:Language) ASSERT l.name IS UNIQUE;
+CREATE CONSTRAINT ON (co:Country) ASSERT co.name IS UNIQUE;
+CREATE INDEX FOR (m:Movie) ON (m.category);
+CREATE INDEX FOR (m:Movie) ON (m.language);
+CREATE INDEX FOR (m:Movie) ON (m.country);
+
+LOAD CSV WITH HEADERS FROM 'file:///IMDb-movies.csv' AS movies FIELDTERMINATOR ','
+CREATE (m:Movie {name:movies.title, movieId:movies.imdb_title_id, language:movies.language, country:movies.country, 
+        released:toInteger(movies.year), duration:toInteger(movies.duration), avg_vote:toFloat(movies.avg_vote), genre:trim(movies.genre)})
+
+MATCH (mo:Movie)
+SET mo.category = split(mo.genre, ",")
+SET mo.language = split(mo.language, ",")
+SET mo.country = split(mo.country, ",")
+
+MATCH (mo:Movie)
+FOREACH(value IN mo.category |
+	MERGE (c:Category {name:value})
+	MERGE (mo)-[:IS_CATEGORY]->(c) )
+
+MATCH (mo:Movie)
+FOREACH(value IN mo.language |
+	MERGE (l:Language {name:value})
+	MERGE (mo)-[:AVAILABLE_LANGUAGE]->(l) ) 
+
+
+MATCH (mo:Movie)
+FOREACH(value IN mo.country |
+	MERGE (co:Country {name:value})
+	MERGE (mo)-[:RELEASED_COUNTRY]->(co))
+
+LOAD CSV WITH HEADERS FROM 'file:///IMDb-names.csv' AS n FIELDTERMINATOR ','	
+CREATE(p:Person {name:n.name, p_id:n.imdb_name_id, birth_year:toInteger(n.birth_year)})
+
+
+LOAD CSV WITH HEADERS FROM 'file:///IMDb-title_principals.csv' AS t FIELDTERMINATOR ','
+CREATE (x:Title {movie_id:t.imdb_title_id, personnage:t.imdb_name_id, category:t.category })
+
+MATCH (x:Title {category:"actor"})
+MATCH (mo:Movie {movieId:x.movie_id})
+MATCH (p:Person {p_id:x.personnage}) 
+MERGE (p)-[:ACTED_IN]->(mo)
+
+MATCH (x:Title {category:"actress"})
+MATCH (mo:Movie {movieId:x.movie_id})
+MATCH (p:Person {p_id:x.personnage}) 
+MERGE (p)-[:ACTED_IN]->(mo)
+
+MATCH (x:Title {category:"producer"})
+MATCH (mo:Movie {movieId:x.movie_id})
+MATCH (p:Person {p_id:x.personnage}) 
+MERGE (p)-[:PRODUCED]->(mo)
+
+MATCH (x:Title {category:"director"})
+MATCH (mo:Movie {movieId:x.movie_id})
+MATCH (p:Person {p_id:x.personnage}) 
+MERGE (p)-[:DIRECTED]->(mo)
+
+MATCH (x:Title {category:"writer"})
+MATCH (mo:Movie {movieId:x.movie_id})
+MATCH (p:Person {p_id:x.personnage}) 
+MERGE (p)-[:WROTE]->(mo)
+
+LOAD CSV WITH HEADERS FROM 'file:///IMDb-ratings.csv' AS r FIELDTERMINATOR ','
+MATCH (m:Movie {movieId:r.imdb_title_id})
+SET m.total_votes = toInteger(r.total_votes)
+SET m.median_vote = toInteger(r.median_vote)   
+SET m.votes_10 = toInteger(r.votes_10)  
+SET m.votes_5 = toInteger(r.votes_5)  
+SET m.votes_1 = toInteger(r.votes_1)
+SET m.males_allages_votes = toInteger(r.males_allages_votes)
+SET m.females_allages_votes = toInteger(r.females_allages_votes)
