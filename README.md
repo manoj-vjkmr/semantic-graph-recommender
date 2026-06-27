@@ -57,10 +57,3 @@ The knowledge graph consists of **6 Node Labels** and **8 Relationship Types**.
     ├── login.html        # User authentication
     ├── register.html     # User registration
     └── RecommendedMovies.html # Recommendation results view
-
-## Results
-
-### The Knowledge Graph
-
-
-### Front-End Interface
